@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة التحكم — نظام السحب</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="/css/control.css">
+</head>
+<body>
+  <div id="app">
+    <!-- شريط علوي -->
+    <header class="topbar">
+      <div class="topbar-right">
+        <span class="logo-text">🎰 نظام السحب المباشر</span>
+        <span class="connection-status" id="connStatus">
+          <span class="dot"></span> جاري الاتصال...
+        </span>
+      </div>
+      <div class="topbar-left">
+        <span class="user-name" id="userName"></span>
+        <button class="btn-sm btn-secondary" onclick="openBroadcast()">فتح شاشة البث ↗</button>
+        <button class="btn-sm btn-danger" onclick="logout()">خروج</button>
+      </div>
+    </header>
+
+    <div class="main-layout">
+      <!-- الشريط الجانبي — التبويبات -->
+      <nav class="sidebar">
+        <button class="nav-btn active" data-tab="draw">
+          <span>🎲</span> السحب
+        </button>
+        <button class="nav-btn" data-tab="excel">
+          <span>📊</span> ملف Excel
+        </button>
+        <button class="nav-btn" data-tab="design">
+          <span>🎨</span> التصميم
+        </button>
+        <button class="nav-btn" data-tab="history">
+          <span>📋</span> السجل
+        </button>
+      </nav>
+
+      <!-- المحتوى الرئيسي -->
+      <main class="content">
+
+        <!-- ===== تبويب السحب ===== -->
+        <section class="tab-pane active" id="tab-draw">
+          <div class="section-grid">
+
+            <!-- مصدر الأرقام -->
+            <div class="card">
+              <h3 class="card-title">مصدر الأرقام</h3>
+              <div class="source-tabs">
+                <button class="source-btn active" id="srcRange" onclick="setSource('range')">نطاق (من–إلى)</button>
+                <button class="source-btn" id="srcExcel" onclick="setSource('excel')">ملف Excel</button>
+              </div>
+
+              <div id="rangeInputs" class="source-panel">
+                <div class="row-2">
+                  <div class="field-group">
+                    <label>من</label>
+                    <input type="number" id="rangeFrom" value="1" min="0">
+                  </div>
+                  <div class="field-group">
+                    <label>إلى</label>
+                    <input type="number" id="rangeTo" value="9999" min="1">
+                  </div>
+                </div>
+              </div>
+
+              <div id="excelPanel" class="source-panel hidden">
+                <div class="excel-status" id="excelStatus">
+                  <p>لم يُرفع ملف بعد. اذهب إلى تبويب <strong>ملف Excel</strong> لرفع الملف.</p>
+                </div>
+                <div id="excelColSelect" class="hidden">
+                  <label>عمود السحب الرئيسي</label>
+                  <select id="drawColumn" onchange="onDrawColChange(this.value)"></select>
+                  <div class="digits-auto-badge hidden" id="digitsAutoBadge">
+                    ✓ تم ضبط عدد الخانات تلقائياً: <strong id="digitsAutoNum"></strong>
+                  </div>
+
+                  <div class="row-2" style="margin-top:10px">
+                    <div class="field-group" style="margin-bottom:0">
+                      <label>الاسم الأول (اختياري)</label>
+                      <select id="nameCol1"><option value="">— لا يوجد —</option></select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0">
+                      <label>اسم العائلة (اختياري)</label>
+                      <select id="nameCol2"><option value="">— لا يوجد —</option></select>
+                    </div>
+                  </div>
+
+                  <label style="margin-top:10px">بيانات إضافية (اختياري)</label>
+                  <select id="extraColumn"><option value="">— لا يوجد —</option></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- إعدادات السحب -->
+            <div class="card">
+              <h3 class="card-title">إعدادات السحب</h3>
+
+              <div class="field-group">
+                <label>عدد الخانات</label>
+                <div class="digit-count-btns" id="digitCountBtns">
+                  <button class="digit-btn" data-n="3">٣</button>
+                  <button class="digit-btn" data-n="4" class="active">٤</button>
+                  <button class="digit-btn" data-n="5">٥</button>
+                  <button class="digit-btn" data-n="6">٦</button>
+                  <button class="digit-btn" data-n="7">٧</button>
+                  <button class="digit-btn" data-n="8">٨</button>
+                  <button class="digit-btn" data-n="9">٩</button>
+                  <button class="digit-btn" data-n="10">١٠</button>
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label>مدة السحب</label>
+                <div class="duration-btns" id="durationBtns">
+                  <button class="dur-btn" data-s="10">١٠ ث</button>
+                  <button class="dur-btn active" data-s="20">٢٠ ث</button>
+                  <button class="dur-btn" data-s="30">٣٠ ث</button>
+                  <button class="dur-btn" data-s="custom">مخصص</button>
+                </div>
+                <input type="number" id="customDuration" class="hidden" placeholder="ثوانٍ (3–60)" min="3" max="60" value="20">
+              </div>
+
+              <div class="field-group">
+                <label>نوع السحب</label>
+                <select id="drawType">
+                  <option value="single">مفرد — رقم واحد</option>
+                  <option value="multi">متعدد — أول / ثاني / ثالث</option>
+                  <option value="staged">على مراحل — رقم بضغطة زر</option>
+                </select>
+              </div>
+
+              <div class="toggles-row">
+                <label class="toggle-label">
+                  <input type="checkbox" id="noRepeat" checked>
+                  <span class="toggle-track"></span>
+                  منع تكرار الفائزين
+                </label>
+                <label class="toggle-label">
+                  <input type="checkbox" id="easingOn" checked>
+                  <span class="toggle-track"></span>
+                  منحنى التباطؤ
+                </label>
+                <label class="toggle-label">
+                  <input type="checkbox" id="showProgress" checked>
+                  <span class="toggle-track"></span>
+                  شريط التقدم
+                </label>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- معاينة + تحكم -->
+          <div class="card preview-card">
+            <h3 class="card-title">معاينة + تشغيل</h3>
+            <div class="preview-mini" id="previewMini">
+              <div class="preview-digits" id="previewDigits"></div>
+              <div class="winner-overlay" id="winnerOverlay" style="display:none">
+                <div class="winner-number" id="winnerNumber"></div>
+                <div class="winner-name" id="winnerNameDisp"></div>
+                <div class="winner-extra" id="winnerExtraDisp"></div>
+              </div>
+            </div>
+
+            <div class="controls-row">
+              <button class="btn-main btn-start" id="btnStart" onclick="startDraw()">
+                ▶ ابدأ السحب
+              </button>
+              <button class="btn-main btn-reset" id="btnReset" onclick="resetDraw()" disabled>
+                ↺ إعادة تعيين
+              </button>
+              <button class="btn-main btn-redo" id="btnRedo" onclick="redrawLast()" style="display:none">
+                ↩ إعادة سحب آخر رقم
+              </button>
+            </div>
+
+            <div class="progress-bar-wrap" id="progressWrap" style="display:none">
+              <div class="progress-bar-fill" id="progressBar"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب Excel ===== -->
+        <section class="tab-pane" id="tab-excel">
+          <div class="card">
+            <h3 class="card-title">رفع ملف Excel</h3>
+
+            <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+              <div class="upload-icon">📂</div>
+              <p>اضغط لاختيار ملف أو اسحبه هنا</p>
+              <small>.xlsx فقط — حتى 10,000 صف</small>
+            </div>
+            <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none" onchange="loadExcel(this)">
+
+            <button class="btn-main btn-secondary" style="margin-top:12px" onclick="downloadTemplate()">
+              ⬇ تحميل نموذج فارغ
+            </button>
+          </div>
+
+          <div class="card hidden" id="excelPreviewCard">
+            <h3 class="card-title">معاينة الملف</h3>
+            <div class="excel-info" id="excelInfo"></div>
+            <div class="table-wrap" id="excelTable"></div>
+            <div class="validation-report" id="validationReport" style="display:none"></div>
+            <button class="btn-main btn-primary" onclick="validateFile()" style="margin-top:12px">
+              ✓ فحص الملف
+            </button>
+          </div>
+
+          <div class="card" id="colMappingCard" style="display:none">
+            <h3 class="card-title">تعيين الأعمدة</h3>
+            <div id="colMappingTable"></div>
+          </div>
+        </section>
+
+        <!-- ===== تبويب التصميم ===== -->
+        <section class="tab-pane" id="tab-design">
+          <div class="section-grid">
+
+            <div class="card">
+              <h3 class="card-title">القالب البصري</h3>
+              <div class="template-grid" id="templateGrid">
+                <div class="template-card active" data-t="neon-vegas">
+                  <div class="tpl-preview neon-vegas-prev"></div>
+                  <span>نيون فيغاس</span>
+                </div>
+                <div class="template-card" data-t="heritage">
+                  <div class="tpl-preview heritage-prev"></div>
+                  <span>غبقتنا</span>
+                </div>
+                <div class="template-card" data-t="classic">
+                  <div class="tpl-preview classic-prev"></div>
+                  <span>كلاسيكي رسمي</span>
+                </div>
+                <div class="template-card" data-t="transparent">
+                  <div class="tpl-preview transparent-prev"></div>
+                  <span>شفاف نقي</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">حجم الخانات</h3>
+
+              <div class="field-group">
+                <label>حجم خانة الرقم</label>
+                <div class="size-presets">
+                  <button class="size-btn" data-w="80" data-h="120">صغير<br><small>80×120</small></button>
+                  <button class="size-btn active" data-w="120" data-h="180">متوسط<br><small>120×180</small></button>
+                  <button class="size-btn" data-w="200" data-h="300">كبير<br><small>200×300</small></button>
+                  <button class="size-btn" data-w="400" data-h="600">تلفزيون<br><small>400×600</small></button>
+                </div>
+              </div>
+
+              <div class="row-2">
+                <div class="field-group">
+                  <label>العرض (px)</label>
+                  <input type="number" id="digitWidth" value="120" min="50" max="500" oninput="applyDesign()">
+                </div>
+                <div class="field-group">
+                  <label>الارتفاع (px)</label>
+                  <input type="number" id="digitHeight" value="180" min="80" max="800" oninput="applyDesign()">
+                </div>
+              </div>
+
+              <div class="field-group">
+                <label>المسافة بين الخانات (px)</label>
+                <div class="gap-presets">
+                  <button class="gap-btn" data-g="0">بدون</button>
+                  <button class="gap-btn" data-g="8">٨</button>
+                  <button class="gap-btn active" data-g="16">١٦</button>
+                  <button class="gap-btn" data-g="24">٢٤</button>
+                  <button class="gap-btn" data-g="40">٤٠</button>
+                </div>
+                <input type="number" id="digitGap" value="16" min="0" max="120"
+                       style="margin-top:8px" oninput="applyDesign()">
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">الخلفية والاتجاه</h3>
+
+              <div class="field-group">
+                <label>الخلفية</label>
+                <div class="bg-btns" id="bgBtns">
+                  <button class="bg-btn active" data-bg="transparent">شفافة</button>
+                  <button class="bg-btn" data-bg="black">سوداء</button>
+                  <button class="bg-btn" data-bg="custom-color">لون مخصص</button>
+                  <button class="bg-btn" data-bg="image">صورة</button>
+                </div>
+                <input type="color" id="bgColor" value="#060612" style="display:none;margin-top:8px;width:100%;height:40px;border-radius:8px;border:none;cursor:pointer">
+                <input type="file" id="bgImage" accept="image/*" style="display:none;margin-top:8px" onchange="loadBgImage(this)">
+              </div>
+
+              <div class="field-group">
+                <label>اتجاه الشاشة</label>
+                <div class="dir-btns" id="dirBtns">
+                  <button class="dir-btn active" data-d="landscape">أفقي 1920×1080</button>
+                  <button class="dir-btn" data-d="portrait">رأسي 1080×1920</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <h3 class="card-title">النصوص</h3>
+              <div class="field-group">
+                <label>نص علوي</label>
+                <input type="text" id="topText" placeholder="مثال: سحب جائزة اليوم الوطني" oninput="applyDesign()">
+              </div>
+              <div class="field-group">
+                <label>موضعه من الأعلى (px)</label>
+                <input type="number" id="topTextY" value="44" min="0" max="900" oninput="applyDesign()">
+              </div>
+              <div class="field-group" style="margin-top:4px">
+                <label>نص سفلي</label>
+                <input type="text" id="bottomText" placeholder="مثال: بالتوفيق للجميع" oninput="applyDesign()">
+              </div>
+              <div class="field-group">
+                <label>موضعه من الأسفل (px)</label>
+                <input type="number" id="bottomTextY" value="44" min="0" max="900" oninput="applyDesign()">
+              </div>
+
+              <div class="field-group">
+                <label>شعار الجهة (اختياري)</label>
+                <input type="file" id="logoFile" accept="image/*" onchange="loadLogo(this)">
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ===== تبويب السجل ===== -->
+        <section class="tab-pane" id="tab-history">
+          <div class="card">
+            <div class="history-header">
+              <h3 class="card-title">سجل الفائزين</h3>
+              <div>
+                <button class="btn-sm btn-primary" onclick="exportHistory('excel')">⬇ Excel</button>
+                <button class="btn-sm btn-secondary" onclick="exportHistory('pdf')">⬇ PDF</button>
+                <button class="btn-sm btn-danger" onclick="clearHistory()">🗑 مسح</button>
+              </div>
+            </div>
+            <div id="historyTable"><p class="empty-msg">لا يوجد سجل بعد</p></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/control.js"></script>
+</body>
+</html>

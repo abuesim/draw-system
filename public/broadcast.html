@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>شاشة البث — نظام السحب</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Cairo', sans-serif;
+    }
+
+    #broadcast-root {
+      width: 100%; height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: background 0.5s;
+    }
+
+    /* نصوص علوية / سفلية */
+    .broadcast-text {
+      position: absolute;
+      left: 0; right: 0;
+      text-align: center;
+      font-size: 38px;
+      font-weight: 700;
+      color: #fff;
+      padding: 0 60px;
+      pointer-events: none;
+    }
+    .broadcast-text.top    { top: 44px; }
+    .broadcast-text.bottom { bottom: 44px; }
+
+    /* شعار */
+    #logoImg {
+      position: absolute;
+      top: 30px; left: 40px;
+      max-height: 80px; max-width: 200px;
+      object-fit: contain; display: none;
+    }
+
+    /* ===== حاوية الأرقام ===== */
+    #digits-container {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      direction: ltr;
+    }
+
+    /* ===== نافذة كل خانة (مع الماسك فقط، بدون مستطيل) ===== */
+    .digit-box {
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+      background: transparent;
+
+      /* ماسك تدريجي احترافي: شفاف في الطرفين، مرئي في المنتصف */
+      -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent      0%,
+        rgba(0,0,0,0.05) 6%,
+        rgba(0,0,0,0.30) 14%,
+        rgba(0,0,0,0.70) 24%,
+        rgba(0,0,0,0.95) 34%,
+        black            44%,
+        black            56%,
+        rgba(0,0,0,0.95) 66%,
+        rgba(0,0,0,0.70) 76%,
+        rgba(0,0,0,0.30) 86%,
+        rgba(0,0,0,0.05) 94%,
+        transparent      100%
+      );
+      mask-image: linear-gradient(
+        to bottom,
+        transparent      0%,
+        rgba(0,0,0,0.05) 6%,
+        rgba(0,0,0,0.30) 14%,
+        rgba(0,0,0,0.70) 24%,
+        rgba(0,0,0,0.95) 34%,
+        black            44%,
+        black            56%,
+        rgba(0,0,0,0.95) 66%,
+        rgba(0,0,0,0.70) 76%,
+        rgba(0,0,0,0.30) 86%,
+        rgba(0,0,0,0.05) 94%,
+        transparent      100%
+      );
+    }
+
+    /* شريط الصور داخل كل خانة */
+    .reel-strip {
+      position: absolute;
+      left: 0; right: 0; top: 0;
+      will-change: transform;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .reel-strip img {
+      display: block;
+      width: 100%;
+      flex-shrink: 0;
+      object-fit: contain;
+      user-select: none;
+      -webkit-user-drag: none;
+      pointer-events: none;
+    }
+
+    /* ===== شريط التقدم ===== */
+    #progress-wrap {
+      position: absolute;
+      bottom: 110px;
+      left: 8%; right: 8%;
+      height: 5px;
+      background: rgba(255,255,255,0.10);
+      border-radius: 3px;
+      overflow: hidden;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+    #progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 3px;
+      transition: width 0.15s linear;
+    }
+
+    /* ===== معلومات الفائز ===== */
+    #winner-info {
+      position: absolute;
+      bottom: 120px;
+      left: 0; right: 0;
+      text-align: center;
+      display: none;
+      animation: winnerIn 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+    @keyframes winnerIn {
+      from { opacity: 0; transform: scale(0.4) translateY(40px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    #winner-name-display  { font-size: 54px; font-weight: 900; color: #fff; }
+    #winner-extra-display { font-size: 30px; font-weight: 600; color: rgba(255,255,255,0.7); margin-top: 6px; }
+
+    /* كانفاس الاحتفال */
+    #confetti-canvas {
+      position: absolute; inset: 0;
+      pointer-events: none; z-index: 10;
+    }
+
+    /* ======================
+       القوالب — لون شريط التقدم والنصوص فقط
+       (لا يوجد مستطيل على الأرقام)
+    ====================== */
+    .tpl-neon-vegas  #progress-fill { background: linear-gradient(90deg, #ff4ab0, #00c8ff); }
+    .tpl-neon-vegas  .broadcast-text { color: #00c8ff; text-shadow: 0 0 20px rgba(0,200,255,0.8); }
+    .tpl-neon-vegas  #winner-name-display { color: #ffee00; text-shadow: 0 0 30px #ffee00, 0 0 60px rgba(255,200,0,0.4); }
+
+    .tpl-heritage    #progress-fill { background: linear-gradient(90deg, #2244aa, #4488ff); }
+    .tpl-heritage    .broadcast-text { color: #aabbff; text-shadow: 0 0 20px rgba(100,150,255,0.8); }
+    .tpl-heritage    #winner-name-display { color: #88aaff; text-shadow: 0 0 30px #88aaff; }
+
+    .tpl-classic     #progress-fill { background: linear-gradient(90deg, #8a6010, #c8a84b); }
+    .tpl-classic     .broadcast-text { color: #c8a84b; text-shadow: 0 0 20px rgba(200,168,75,0.7); }
+    .tpl-classic     #winner-name-display { color: #c8a84b; text-shadow: 0 0 30px rgba(200,168,75,0.8); }
+
+    .tpl-transparent #progress-fill { background: rgba(255,255,255,0.6); }
+    .tpl-transparent .broadcast-text { color: rgba(255,255,255,0.9); }
+    .tpl-transparent #winner-name-display { color: #fff; }
+  </style>
+</head>
+<body>
+  <div id="broadcast-root" class="tpl-neon-vegas">
+    <canvas id="confetti-canvas"></canvas>
+    <img id="logoImg" src="" alt="">
+    <div class="broadcast-text top"    id="topTextEl"></div>
+    <div id="digits-container"></div>
+    <div id="progress-wrap"><div id="progress-fill"></div></div>
+    <div id="winner-info">
+      <div id="winner-name-display"></div>
+      <div id="winner-extra-display"></div>
+    </div>
+    <div class="broadcast-text bottom" id="bottomTextEl"></div>
+  </div>
+
+  <script src="/js/broadcast.js"></script>
+</body>
+</html>
